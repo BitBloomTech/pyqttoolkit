@@ -39,6 +39,7 @@ from .main_window import MainWindow
 from .icon import Icon
 from .dtype_edit import FloatEdit, IntEdit, InfFloatLineEdit, AutoFloatLineEdit
 from .check_box import BindableCheckBox
+from .spin_box import BindableSpinBox
 from .bulk_value_selector import BulkValueSelectorWidget
 from .datetime_range_selector import DatetimeRangeSelectorWidget
 from .count_selector import CountSelectorWidget
