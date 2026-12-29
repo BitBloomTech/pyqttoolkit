@@ -64,3 +64,16 @@ def test_scroll_secondary_log_axis(plot, axis):
 
     assert secondary.transData.inverted().transform(cursor) == pytest.approx(before)
     assert getattr(secondary, 'get_' + axis + 'lim')()[0] > 1
+
+
+@pytest.mark.parametrize('secondary', [False, True])
+@pytest.mark.parametrize('skew', [0.5, 0.95], ids=['overflow', 'underflow'])
+def test_log_zoom_out_keeps_visible_limits_outside_float_range(plot, secondary, skew):
+    axes = plot.axes.twinx() if secondary else plot.axes
+    axes.set_yscale('log')
+    visible = (1e-300, 1e300)
+    axes.set_ylim(*visible)
+
+    # The data extent may differ from the current view on a secondary axis.
+    limits = (1, 1000) if secondary else visible
+    assert plot._zoom_axis(axes.yaxis, limits, skew, 'down') == visible

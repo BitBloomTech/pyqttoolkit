@@ -487,9 +487,14 @@ class MatPlotLibBase(QWidget):
 
         # The cursor position is a fraction of the displayed (logarithmic) span.
         transform = axis.get_transform()
-        scaled = transform.transform(axis.get_view_interval())
+        visible = axis.get_view_interval()
+        scaled = transform.transform(visible)
         zoomed = self._zoom(*scaled, skew, direction)
-        return tuple(transform.inverted().transform(zoomed))
+        with np.errstate(over='ignore', under='ignore'):
+            result = transform.inverted().transform(zoomed)
+        if not np.isfinite(result).all() or (result <= 0).any():
+            return tuple(visible)
+        return tuple(result)
 
     def _zoom(self, min_, max_, skew, direction):
         zoom_multiplier = self._get_zoom_multiplier() if direction == 'up' else 1 / self._get_zoom_multiplier()
