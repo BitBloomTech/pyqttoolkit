@@ -443,11 +443,11 @@ class MatPlotLibBase(QWidget):
             if (in_x and self._single_axis_zoom_enabled) or (in_x and in_y):
                 skew = self._zoom_skew and self._zoom_skew[0]
                 skew = self._interval_skew(event.x, self._axes.bbox.intervalx) if skew is None else skew
-                x_min, x_max = self._zoom(x_min, x_max, skew, event.button)
+                x_min, x_max = self._zoom_axis(self._axes.xaxis, (x_min, x_max), skew, event.button)
             if (in_y and self._single_axis_zoom_enabled) or (in_x and in_y):
                 skew = self._zoom_skew and self._zoom_skew[1]
                 skew = self._interval_skew(event.y, self._axes.bbox.intervaly) if skew is None else skew
-                y_min, y_max = self._zoom(y_min, y_max, skew, event.button)
+                y_min, y_max = self._zoom_axis(self._axes.yaxis, (y_min, y_max), skew, event.button)
             self._xy_extents = (x_min, x_max), (y_min, y_max)
         self._set_axes_limits()
         self.draw()
@@ -464,16 +464,16 @@ class MatPlotLibBase(QWidget):
         if self._has_secondary_y_extent():
             in_secondary_y = self._in_secondary_y_scroll_zone(event)
             if in_secondary_y and event.button in ['up', 'down']:
-                self._secondary_y_extent = self._zoom(
-                    *self._get_secondary_y_extent(),
+                self._secondary_y_extent = self._zoom_axis(
+                    self._secondary_axes.yaxis, self._get_secondary_y_extent(),
                     self._interval_skew(event.y, self._axes.bbox.intervaly),
                     event.button
                 )
         if self._has_secondary_x_extent():
             in_secondary_x = self._in_secondary_x_scroll_zone(event)
             if in_secondary_x and event.button in ['up', 'down']:
-                self._secondary_x_extent = self._zoom(
-                    *self._get_secondary_x_extent(),
+                self._secondary_x_extent = self._zoom_axis(
+                    self._secondary_axes.xaxis, self._get_secondary_x_extent(),
                     self._interval_skew(event.x, self._axes.bbox.intervalx),
                     event.button
                 )
@@ -481,6 +481,21 @@ class MatPlotLibBase(QWidget):
     def _get_zoom_multiplier(self):
         return 20/19
     
+    def _zoom_axis(self, axis, limits, skew, direction):
+        if axis.get_scale() != 'log':
+            return self._zoom(*limits, skew, direction)
+
+        # The cursor position is a fraction of the displayed (logarithmic) span.
+        transform = axis.get_transform()
+        visible = axis.get_view_interval()
+        scaled = transform.transform(visible)
+        zoomed = self._zoom(*scaled, skew, direction)
+        with np.errstate(over='ignore', under='ignore'):
+            result = transform.inverted().transform(zoomed)
+        if not np.isfinite(result).all() or (result <= 0).any():
+            return tuple(visible)
+        return tuple(result)
+
     def _zoom(self, min_, max_, skew, direction):
         zoom_multiplier = self._get_zoom_multiplier() if direction == 'up' else 1 / self._get_zoom_multiplier()
         range_ = max_ - min_
